@@ -1,2 +1,29 @@
+[project]
+name = "dev-crew"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "python-dotenv",
+    "firebase-admin",
+    "python-docx",
+    "fpdf2",
+    "uharfbuzz",
+]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project.optional-dependencies]
+test = ["pytest", "httpx"]
+
+[tool.setuptools.packages.find]
+include = ["backend*"]
+
+[tool.setuptools.package-data]
+backend = ["fonts/*.ttf", "fonts/LICENSE.txt"]
+
 [tool.vercel]
 entrypoint = "backend.main:app"
