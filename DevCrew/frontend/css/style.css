@@ -1,6 +1,7 @@
 *{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#eef3f9;color:#102043;display:flex;min-height:100vh}
 nav{width:220px;flex:none;background:#0b1840;padding:20px}nav b{color:#fff;font-size:1.4rem;display:block;margin-bottom:12px}
 nav a{display:block;color:#bcd;text-decoration:none;padding:7px 10px;border-radius:6px}nav a.on{background:#1565d8;color:#fff}
+.nav-account{color:#fff;overflow-wrap:anywhere;margin:14px 0 4px}.auth-error{color:#a51616;min-height:1.5em}
 main{flex:1;min-width:0;padding:24px;max-width:1100px}.card{background:#fff;border-radius:10px;padding:18px;margin-bottom:14px;box-shadow:0 1px 4px #0b18401a}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}
 button,.btn{background:#1565d8;color:#fff;border:0;border-radius:7px;padding:9px 15px;margin:3px;cursor:pointer;font:inherit;text-decoration:none;display:inline-block}

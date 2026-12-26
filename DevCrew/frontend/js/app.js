@@ -7,24 +7,64 @@ const badge = s => `<span class="badge ${s}">${s}</span>`;
 const qs = new URLSearchParams(location.search);
 const pid = qs.get("id") || localStorage.pid || "";
 if (qs.get("id")) localStorage.pid = pid;
-document.querySelector("nav").innerHTML = "<b>Dev Crew</b>" + NAV.map(([f,n]) => `<a class="${f===page?"on":""}" href="${f}.html">${n}</a>`).join("");
+let authConfigured = false;
+let authConfigState = {clientConfigured:false, adminConfigured:false};
+let authSession = null;
+
+function renderNav() {
+  const account = authSession?.currentUser
+    ? `<p class="nav-account">${esc(authSession.currentUser.email || "Signed in")}</p><button id="signout" type="button">Sign out</button>`
+    : "";
+  document.querySelector("nav").innerHTML = "<b>Dev Crew</b>" + NAV.map(([f,n]) => `<a class="${f===page?"on":""}" href="${f}.html">${n}</a>`).join("") + account;
+  on("signout", async () => {
+    await authSession.signOut();
+    localStorage.removeItem("pid");
+    location.replace("signin.html");
+  });
+}
 
 async function api(path, method="GET", body) {
-  const r = await fetch("/api/"+path, {method, headers:{"Content-Type":"application/json"}, body: body && JSON.stringify(body)});
+  const headers = {"Content-Type":"application/json"};
+  if (authSession?.currentUser) headers.Authorization = `Bearer ${await authSession.currentUser.getIdToken()}`;
+  const r = await fetch("/api/"+path, {method, headers, body: body && JSON.stringify(body)});
   const d = await r.json();
   if (!r.ok) throw Error(typeof d.detail === "string" ? d.detail : "Check the form fields.");
   return d;
+}
+async function downloadFromApi(path, filename) {
+  const headers = {};
+  if (authSession?.currentUser) headers.Authorization = `Bearer ${await authSession.currentUser.getIdToken()}`;
+  const r = await fetch(path, {headers});
+  if (!r.ok) {
+    const d = await r.json();
+    throw Error(typeof d.detail === "string" ? d.detail : "Download failed.");
+  }
+  const url = URL.createObjectURL(await r.blob()), a = document.createElement("a");
+  a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 const h = (title, html) => main.innerHTML = `<h1>${title}</h1>${html}`;
 const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = async () => {
   el.disabled = true; const t = el.textContent; el.textContent = "Working…";
   try { await fn(); } catch (e) { alert(e.message); }
   el.disabled = false; el.textContent = t; }; };
+main.addEventListener("click", event => {
+  const link = event.target.closest("a[data-api-path]");
+  if (!link) return;
+  event.preventDefault();
+  downloadFromApi(link.dataset.apiPath, link.dataset.apiFilename).catch(e => alert(e.message));
+});
 const download = (name, text) => { const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([text])); a.download = name; a.click(); };
 const doc = (p, s) => `# ${p.title}: ${NAMES[s]}\nStatus: ${p.outputs[s].status}\n\n${p.outputs[s].content}`;
-const links = s => ["pdf","docx"].map(f => `<a class="btn" href="/api/projects/${pid}/export/${f}${s?"?stage="+s:""}">${f==="pdf"?"PDF":"Word"}${s?"":" (all)"}</a>`).join("");
-const codeLink = () => `<a class="btn" href="/api/projects/${pid}/code.zip">Code files (.zip)</a>`;
+const links = s => ["pdf","docx"].map(f => {
+  const path = `/api/projects/${pid}/export/${f}${s?"?stage="+s:""}`;
+  return `<a class="btn" href="${path}" data-api-path="${path}" data-api-filename="devcrew-${s||"all"}.${f}">${f==="pdf"?"PDF":"Word"}${s?"":" (all)"}</a>`;
+}).join("");
+const codeLink = () => {
+  const path = `/api/projects/${pid}/code.zip`;
+  return `<a class="btn" href="${path}" data-api-path="${path}" data-api-filename="devcrew-code.zip">Code files (.zip)</a>`;
+};
 
 function load(tag, props) { return new Promise((ok, no) => { const e = Object.assign(document.createElement(tag), props, {onload:ok, onerror:() => no(Error("Highlighting needs internet."))}); document.head.append(e); }); }
 async function highlight(text) {
@@ -68,7 +108,61 @@ const views = {
     <div class="grid">${["Main Orchestrator Agent",...Object.values(NAMES)].map(n=>`<div class="card">${n}</div>`).join("")}</div><p class="note">Dev Crew, Final Year Project, Riphah College of Computing</p>`);
   },
   signin() {
-    h("Sign in", `<div class="card"><b>Authentication is not configured in this version.</b><p>No password is collected, and anyone who can open this app can see its projects. Run it locally only.</p><a class="btn" href="dashboard.html">Continue without signing in</a></div>`);
+    if (!authConfigured) {
+      const missing = [
+        !authConfigState.clientConfigured && "Firebase web settings",
+        !authConfigState.adminConfigured && "Firebase Admin service-account credentials",
+      ].filter(Boolean);
+      h("Sign in", `<div class="card"><b>Authentication setup is incomplete.</b><p>Configure ${esc(missing.join(" and "))} in the environment, then reload this page. See the Firebase Authentication section in the README.</p></div>`);
+      return;
+    }
+
+    let mode = "signin";
+    const renderForm = () => {
+      const create = mode === "signup";
+      h(create ? "Create account" : "Sign in", `<div class="card"><form id="auth-form">
+        <label>Email<input name="email" type="email" autocomplete="email" required></label>
+        <label>Password<input name="password" type="password" autocomplete="${create?"new-password":"current-password"}" minlength="6" required></label>
+        <p id="auth-error" class="auth-error" role="alert"></p>
+        <button type="submit">${create?"Create account":"Sign in"}</button>
+      </form><button id="toggle-auth" type="button">${create?"Already have an account? Sign in":"Create an account"}</button>
+      ${create?"":'<button id="reset-password" type="button">Reset password</button>'}</div>`);
+      document.getElementById("auth-form").onsubmit = async event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        button.textContent = create ? "Creating account…" : "Signing in…";
+        const email = form.elements.email.value.trim(), password = form.elements.password.value;
+        try {
+          if (create) await authSession.createAccount(email, password);
+          else await authSession.signIn(email, password);
+          location.replace("dashboard.html");
+        } catch (error) {
+          const messages = {
+            "auth/email-already-in-use":"An account with this email already exists.",
+            "auth/invalid-credential":"Email or password is incorrect.",
+            "auth/weak-password":"Choose a stronger password (at least 6 characters).",
+            "auth/too-many-requests":"Too many attempts. Try again later.",
+            "auth/network-request-failed":"Could not reach Firebase. Check your connection.",
+          };
+          document.getElementById("auth-error").textContent = messages[error.code] || error.message;
+          button.disabled = false;
+          button.textContent = create ? "Create account" : "Sign in";
+        }
+      };
+      document.getElementById("toggle-auth").onclick = () => {
+        mode = create ? "signin" : "signup";
+        renderForm();
+      };
+      on("reset-password", async () => {
+        const email = document.querySelector('#auth-form [name="email"]').value.trim();
+        if (!email) throw Error("Enter your email address first.");
+        await authSession.sendPasswordResetEmail(email);
+        alert("If an account exists for that email, Firebase will send a password-reset link.");
+      });
+    };
+    renderForm();
   },
   async dashboard() {
     const all = await api("projects"), complete = all.filter(p=>done(p)===4).length;
@@ -105,9 +199,41 @@ const views = {
     on("all", () => { if (!ready.length) throw Error("Nothing to download yet."); download("project-documentation.md", ready.map(k=>doc(p,k)).join("\n\n---\n\n")); });
   },
   "technology-stack"() {
-    h("Technology stack", `<div class="grid">${[["HTML, CSS, JavaScript","Frontend. In use."],["Python, FastAPI","Backend. In use."],["Firebase Firestore","Database. Needs credentials; a local file is used otherwise."],["n8n","Orchestration webhook. Needs setup."],["Shared LLM API","One provider. Needs an API key."],["Pytest","Automated tests."],["VS Code, Git, GitHub","Development tools."]].map(([a,b])=>`<div class="card"><b>${a}</b><p>${b}</p></div>`).join("")}</div>`);
+    h("Technology stack", `<div class="grid">${[["HTML, CSS, JavaScript","Frontend. In use."],["Python, FastAPI","Backend. In use."],["Firebase Authentication and Firestore","Sign-in and per-user project storage. Requires Firebase setup."],["n8n","Orchestration webhook. Needs setup."],["Shared LLM API","One provider. Needs an API key."],["Pytest","Automated tests."],["VS Code, Git, GitHub","Development tools."]].map(([a,b])=>`<div class="card"><b>${a}</b><p>${b}</p></div>`).join("")}</div>`);
   }
 };
 const needsProject = ["workflow","requirements","architect","development","qa","deliverables"].includes(page);
-if (needsProject && !pid) h("No project selected", `<a class="btn" href="dashboard.html">Choose a project</a>`);
-else Promise.resolve(views[page]()).catch(e => h("Could not load", `<p>${esc(e.message)}</p><a class="btn" href="dashboard.html">Dashboard</a>`));
+const protectedPages = ["dashboard","create-project","workflow","requirements","architect","development","qa","deliverables"];
+
+async function start() {
+  try {
+    const response = await fetch("/api/auth/config");
+    const configResult = await response.json();
+    if (!response.ok) throw Error("Could not load authentication configuration.");
+    authConfigState = configResult;
+    authConfigured = configResult.configured && configResult.adminConfigured;
+    if (authConfigured) {
+      const {connectFirebase} = await import("./firebase-auth.js");
+      authSession = await connectFirebase(configResult.config);
+    }
+    renderNav();
+    if (protectedPages.includes(page) && !authConfigured) {
+      h("Authentication setup required", `<p>Sign-in is not available until Firebase Authentication is configured.</p><a class="btn" href="signin.html">Authentication setup</a>`);
+      return;
+    }
+    if (protectedPages.includes(page) && !authSession.currentUser) {
+      location.replace("signin.html");
+      return;
+    }
+    if (page === "signin" && authSession?.currentUser) {
+      location.replace("dashboard.html");
+      return;
+    }
+    if (needsProject && !pid) h("No project selected", `<a class="btn" href="dashboard.html">Choose a project</a>`);
+    else await views[page]();
+  } catch (e) {
+    h("Could not load", `<p>${esc(e.message)}</p><a class="btn" href="signin.html">Sign in</a>`);
+  }
+}
+
+start();

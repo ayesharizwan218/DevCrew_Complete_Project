@@ -21,7 +21,9 @@ The Vercel entrypoint and runtime dependencies are configured in `pyproject.toml
 
 ## Configuration (.env)
 - AI: set LLM_API_KEY and LLM_MODEL. OpenAI is the default. For another OpenAI-compatible service (such as Gemini's compatibility endpoint), change LLM_BASE_URL.
-- Firebase (optional): create a Firestore database, download a service account key, set FIREBASE_CREDENTIALS to its path. Data goes to the `projects` collection, with outputs and versions inside each project. Without it, data.json is used.
+- Firebase Authentication: create a Firebase project, enable Email/Password in Authentication, and register a web app. Set FIREBASE_WEB_API_KEY, FIREBASE_AUTH_DOMAIN, FIREBASE_PROJECT_ID and FIREBASE_APP_ID from its web config. Add `localhost` and the deployed hostname to Authentication's authorized domains. Create a Firestore database and set FIREBASE_CREDENTIALS_JSON to the service-account JSON in Vercel (or FIREBASE_CREDENTIALS to its file path locally). Never commit the service-account key. The web API key is public configuration; the service-account key is private. The server verifies Firebase ID tokens and each user can access only their own projects. Without these settings, project APIs remain locked.
+- Firestore stores documents in the `projects` collection, with outputs and versions inside each project. The local JSON store is for development only; serverless deployments need Firestore for persistent project data.
+- Existing projects without an `owner_uid` are not visible to authenticated users; migrate them by assigning them to the intended account.
 - n8n (optional): import n8n/workflow-export.json. In n8n's environment set N8N_SECRET, LLM_API_KEY, LLM_MODEL, LLM_BASE_URL, and allow env access (N8N_BLOCK_ENV_ACCESS_IN_NODE=false). Activate it, then put its production URL and the same secret in the app's .env.
 
 ## Use
@@ -32,7 +34,7 @@ Create a project, then for each agent: Generate, edit and save, Approve. Downloa
 - "Agent call failed": check key, model name, credit and internet.
 
 ## Limitations
-No sign-in (run locally only). Exports are PDF, Word or Markdown; diagrams appear as Mermaid source text. Code files come from fenced blocks in the Development output (```python path=app/main.py). Code is never executed. Firestore, n8n and live AI calls have not been tested with real credentials. Diagrams need internet.
+Authentication requires Firebase configuration. Exports are PDF, Word or Markdown; diagrams appear as Mermaid source text. Code files come from fenced blocks in the Development output (```python path=app/main.py). Code is never executed. Firestore, n8n and live AI calls have not been tested with real credentials. Diagrams need internet.
 
 ## Future work
-Authentication, diagram images in exports.
+Diagram images in exports.
