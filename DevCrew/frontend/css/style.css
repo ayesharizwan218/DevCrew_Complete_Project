@@ -1,0 +1,11 @@
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#eef3f9;color:#102043;display:flex;min-height:100vh}
+nav{width:220px;flex:none;background:#0b1840;padding:20px}nav b{color:#fff;font-size:1.4rem;display:block;margin-bottom:12px}
+nav a{display:block;color:#bcd;text-decoration:none;padding:7px 10px;border-radius:6px}nav a.on{background:#1565d8;color:#fff}
+main{flex:1;min-width:0;padding:24px;max-width:1100px}.card{background:#fff;border-radius:10px;padding:18px;margin-bottom:14px;box-shadow:0 1px 4px #0b18401a}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}
+button,.btn{background:#1565d8;color:#fff;border:0;border-radius:7px;padding:9px 15px;margin:3px;cursor:pointer;font:inherit;text-decoration:none;display:inline-block}
+button:disabled{opacity:.5}input,textarea,select{width:100%;padding:9px;margin:4px 0 12px;border:1px solid #b9c7dc;border-radius:7px;font:inherit}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f6fb;padding:12px;border-radius:7px}
+.badge{padding:2px 9px;border-radius:20px;background:#dde6f3;font-size:.85rem}.approved{background:#c9f0d8}.failed{background:#ffd5d5}.draft{background:#cdeefa}.outdated{background:#ffe8bb}
+.flow>div{border-left:4px solid #12aacb;margin-bottom:18px}.note{color:#566789}progress{width:100%}
+@media(max-width:700px){body{display:block}nav{width:auto;display:flex;flex-wrap:wrap;padding:10px}nav b{width:100%}main{padding:12px}}

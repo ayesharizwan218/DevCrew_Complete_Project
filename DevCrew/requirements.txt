@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+python-dotenv
+firebase-admin
+pytest
+httpx
+python-docx
+fpdf2
+uharfbuzz
