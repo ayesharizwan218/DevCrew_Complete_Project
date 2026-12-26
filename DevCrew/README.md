@@ -16,6 +16,9 @@ Landing, Sign in, Dashboard, New project, Orchestrator, Requirements, Architect,
     uvicorn backend.main:app --reload
 Open http://127.0.0.1:8000 (FastAPI serves the frontend). API docs: /docs. Tests: `python -m pytest`
 
+## Deploy to Vercel
+The Vercel entrypoint is configured in `pyproject.toml` as `backend.main:app`. Deploy from the `DevCrew` project directory and configure the required environment variables in the Vercel project settings.
+
 ## Configuration (.env)
 - AI: set LLM_API_KEY and LLM_MODEL. OpenAI is the default. For another OpenAI-compatible service (such as Gemini's compatibility endpoint), change LLM_BASE_URL.
 - Firebase (optional): create a Firestore database, download a service account key, set FIREBASE_CREDENTIALS to its path. Data goes to the `projects` collection, with outputs and versions inside each project. Without it, data.json is used.
